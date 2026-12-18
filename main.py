@@ -10,7 +10,7 @@ from pdf_helper import gerar_pdf
 class JuntadorPlanilhasApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Juntar Planilhas Excel + PDF")
+        self.root.title("Juntador de Planilhas do Nando")
         self.root.geometry("540x430")
         self.root.resizable(False, False)
 
@@ -18,14 +18,14 @@ class JuntadorPlanilhasApp:
 
         tk.Label(
             root,
-            text="Consolidador de Planilhas Excel",
+            text="Juntador de Planilhas do Nando",
             font=("Arial", 14, "bold")
         ).pack(pady=10)
 
         # Botão para adicionar planilhas
         self.btn_local = tk.Button(
             root,
-            text="1. Adicionar Planilhas (.xlsx / .xls)",
+            text="Jogue suas planilhas aqui Nandinho sz ",
             command=self.adicionar_locais,
             width=36,
             height=2
