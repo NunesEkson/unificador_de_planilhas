@@ -33,29 +33,21 @@ def autenticar_drive():
     return build("drive", "v3", credentials=creds)
 
 
-def listar_planilhas_drive(service, nome_pasta=None):
-    """Lista arquivos .xlsx, .xls e Planilhas Google. Opcionalmente filtra por pasta."""
-    query_mime = (
-        "(mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' "
-        "or mimeType='application/vnd.ms-excel' "
-        "or mimeType='application/vnd.google-apps.spreadsheet') "
-        "and trashed=false"
+def listar_conteudo_pasta(service, pasta_id="root"):
+    """Lista pastas, planilhas (.xlsx, .xls, Google Sheets) e arquivos .xml dentro de uma pasta do Drive."""
+    query = (
+        f"'{pasta_id}' in parents and trashed=false and ("
+        "mimeType='application/vnd.google-apps.folder' or "
+        "mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' or "
+        "mimeType='application/vnd.ms-excel' or "
+        "mimeType='application/vnd.google-apps.spreadsheet' or "
+        "mimeType='text/xml' or "
+        "mimeType='application/xml' or "
+        "name contains '.xml'"
+        ")"
     )
 
-    if nome_pasta:
-        res_pasta = service.files().list(
-            q=f"name='{nome_pasta}' and mimeType='application/vnd.google-apps.folder' and trashed=false",
-            fields="files(id, name)"
-        ).execute()
-        pastas = res_pasta.get("files", [])
-        if not pastas:
-            raise ValueError(f"Pasta '{nome_pasta}' não encontrada no Google Drive.")
-        pasta_id = pastas[0]["id"]
-        query = f"'{pasta_id}' in parents and {query_mime}"
-    else:
-        query = query_mime
-
-    arquivos = []
+    itens = []
     page_token = None
     while True:
         resposta = service.files().list(
@@ -64,18 +56,28 @@ def listar_planilhas_drive(service, nome_pasta=None):
             fields="nextPageToken, files(id, name, mimeType)",
             pageToken=page_token
         ).execute()
-        arquivos.extend(resposta.get("files", []))
+        itens.extend(resposta.get("files", []))
         page_token = resposta.get("nextPageToken")
         if not page_token:
             break
 
-    return arquivos
+    # Ordena: pastas primeiro, depois arquivos (ambos em ordem alfabética)
+    pastas = sorted(
+        [i for i in itens if i["mimeType"] == "application/vnd.google-apps.folder"],
+        key=lambda x: x["name"].lower()
+    )
+    arquivos = sorted(
+        [i for i in itens if i["mimeType"] != "application/vnd.google-apps.folder"],
+        key=lambda x: x["name"].lower()
+    )
+    return pastas, arquivos
 
 
 def baixar_planilha_como_df(service, arquivo):
-    """Baixa uma planilha do Drive direto para a memória como DataFrame."""
+    """Baixa uma planilha (.xlsx, .xls, Google Sheets) ou .xml do Drive direto para a memória como DataFrame."""
     file_id = arquivo["id"]
     mime_type = arquivo["mimeType"]
+    nome = arquivo["name"].lower()
 
     if mime_type == "application/vnd.google-apps.spreadsheet":
         request = service.files().export_media(
@@ -92,4 +94,8 @@ def baixar_planilha_como_df(service, arquivo):
         _, done = downloader.next_chunk()
 
     buffer.seek(0)
+
+    # Se for XML, lê com read_xml; caso contrário, lê como Excel
+    if mime_type in ("text/xml", "application/xml") or nome.endswith(".xml"):
+        return pd.read_xml(buffer)
     return pd.read_excel(buffer)
