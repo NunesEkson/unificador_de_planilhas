@@ -240,6 +240,13 @@ class JuntadorPlanilhasApp:
         lbl_info_pasta = tk.Label(janela, text="", fg="orange")
         lbl_info_pasta.pack(pady=2)
 
+        def obter_icone(arquivo):
+            nome = arquivo["name"].lower()
+            mime = arquivo.get("mimeType", "")
+            if nome.endswith(".xml") or mime in ("text/xml", "application/xml"):
+                return "📄"
+            return "📊"
+
         def renderizar_lista(*_):
             termo = var_busca.get().lower().strip()
             listbox_drive.delete(0, tk.END)
@@ -248,14 +255,17 @@ class JuntadorPlanilhasApp:
             for p in pastas_atuais:
                 if termo in p["name"].lower():
                     itens_visiveis.append({"tipo": "pasta", "dados": p})
-                    listbox_drive.insert(tk.END, f"[Pasta] {p['name']}")
+                    listbox_drive.insert(tk.END, f"📁  {p['name']}")
+                    idx = listbox_drive.size() - 1
+                    listbox_drive.itemconfig(idx, fg="#1a5fb4")
 
             for a in arquivos_atuais:
                 if termo in a["name"].lower():
+                    icone = obter_icone(a)
                     itens_visiveis.append({"tipo": "arquivo", "dados": a})
-                    listbox_drive.insert(tk.END, f"    {a['name']}")
-
-        var_busca.trace_add("write", renderizar_lista)
+                    listbox_drive.insert(tk.END, f"{icone}  {a['name']}")
+                    idx = listbox_drive.size() - 1
+                    listbox_drive.itemconfig(idx, fg="#2e3436")
 
         def carregar_pasta(pasta_id):
             lbl_info_pasta.config(text="Carregando conteúdo da pasta...", fg="orange")
